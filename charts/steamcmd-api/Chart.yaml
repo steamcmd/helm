@@ -1,0 +1,21 @@
+apiVersion: v2
+name: steamcmd-api
+description: A Helm chart for the SteamCMD API (web, Celery job, and Redis)
+type: application
+version: 0.1.0
+appVersion: "1.14.0"
+kubeVersion: ">=1.27.0-0"
+home: https://www.steamcmd.net
+sources:
+  - https://github.com/steamcmd/api
+  - https://github.com/steamcmd/helm
+keywords:
+  - steamcmd
+  - api
+  - redis
+  - celery
+maintainers:
+  - name: steamcmd
+    url: https://github.com/steamcmd
+annotations:
+  artifacthub.io/license: MIT

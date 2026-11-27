@@ -1,0 +1,25 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- $components := list }}
+{{- if gt (int .Values.web.replicaCount) 1 }}
+{{- $components = append $components "web" }}
+{{- end }}
+{{- if gt (int .Values.job.replicaCount) 1 }}
+{{- $components = append $components "job" }}
+{{- end }}
+{{- range $i, $component := $components }}
+{{- if $i }}
+---
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "steamcmd-api.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "steamcmd-api.componentLabels" (dict "root" $ "component" $component) | nindent 4 }}
+spec:
+  maxUnavailable: {{ $.Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "steamcmd-api.componentSelectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+{{- end }}
+{{- end }}

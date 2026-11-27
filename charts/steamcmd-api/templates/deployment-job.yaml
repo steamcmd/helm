@@ -1,0 +1,109 @@
+{{- $jobImage := merge (deepCopy (.Values.job.image | default dict)) .Values.image -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "steamcmd-api.fullname" . }}-job
+  labels:
+    {{- include "steamcmd-api.componentLabels" (dict "root" . "component" "job") | nindent 4 }}
+spec:
+  replicas: {{ .Values.job.replicaCount }}
+  revisionHistoryLimit: 10
+  strategy:
+    {{- toYaml .Values.job.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "steamcmd-api.componentSelectorLabels" (dict "root" . "component" "job") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "steamcmd-api.componentSelectorLabels" (dict "root" . "component" "job") | nindent 8 }}
+        {{- with .Values.job.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.job.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "steamcmd-api.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.job.podSecurityContext | nindent 8 }}
+      containers:
+        - name: job
+          image: {{ include "steamcmd-api.image" (dict "root" . "component" "job") | quote }}
+          imagePullPolicy: {{ $jobImage.pullPolicy | default "IfNotPresent" }}
+          command:
+            - celery
+          args:
+            - -A
+            - job
+            - worker
+            - --loglevel={{ .Values.job.loglevel }}
+            - --concurrency={{ .Values.job.concurrency }}
+            {{- if .Values.job.beat }}
+            - --beat
+            - --schedule
+            - {{ .Values.job.schedulePath }}
+            - --pidfile
+            - {{ .Values.job.pidfile }}
+            {{- end }}
+            {{- with .Values.job.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          env:
+            - name: CACHE
+              value: {{ .Values.config.cache | quote }}
+            - name: CACHE_TYPE
+              value: {{ .Values.config.cacheType | quote }}
+            - name: CACHE_EXPIRATION
+              value: {{ .Values.config.cacheExpiration | quote }}
+            - name: REDIS_HOST
+              value: {{ include "steamcmd-api.redis.fullname" . | quote }}
+            - name: REDIS_PORT
+              value: {{ .Values.redis.port | quote }}
+            {{- if .Values.redis.auth.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "steamcmd-api.redis.secretName" . }}
+                  key: {{ .Values.redis.auth.existingSecretPasswordKey }}
+            {{- end }}
+            - name: PYTHONUNBUFFERED
+              value: {{ .Values.config.pythonUnbuffered | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.config.logLevel | quote }}
+            {{- with .Values.job.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.job.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.job.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.job.securityContext | nindent 12 }}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      terminationGracePeriodSeconds: {{ .Values.job.terminationGracePeriodSeconds }}
+      {{- with .Values.job.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.job.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.job.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.job.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

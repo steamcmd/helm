@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "steamcmd-api.redis.fullname" . }}
+  labels:
+    {{- include "steamcmd-api.componentLabels" (dict "root" . "component" "redis") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: redis
+      port: {{ .Values.redis.port }}
+      targetPort: redis
+      protocol: TCP
+  selector:
+    {{- include "steamcmd-api.componentSelectorLabels" (dict "root" . "component" "redis") | nindent 4 }}

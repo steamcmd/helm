@@ -1,0 +1,81 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "steamcmd-api.fullname" . }}-test-web
+  labels:
+    {{- include "steamcmd-api.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-web
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          wget -qO- "http://{{ include "steamcmd-api.fullname" . }}:{{ .Values.service.port }}/health" >/dev/null
+          echo "Web health check passed."
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "steamcmd-api.fullname" . }}-test-redis
+  labels:
+    {{- include "steamcmd-api.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-redis
+      image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+      imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          redis-cli --no-auth-warning{{ if .Values.redis.auth.enabled }} -a "$REDIS_PASSWORD"{{ end }} -h {{ include "steamcmd-api.redis.fullname" . }} -p {{ .Values.redis.port }} ping | grep -q PONG
+          echo "Redis health check passed."
+      {{- if .Values.redis.auth.enabled }}
+      env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "steamcmd-api.redis.secretName" . }}
+              key: {{ .Values.redis.auth.existingSecretPasswordKey }}
+      {{- end }}
+{{- end }}

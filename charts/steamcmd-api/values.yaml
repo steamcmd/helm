@@ -1,0 +1,400 @@
+# Default values for steamcmd-api.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# -- Override the chart name.
+nameOverride: ""
+# -- Override the fully qualified release name.
+fullnameOverride: ""
+
+# -- Labels added to every resource.
+commonLabels: {}
+# -- Additional labels added to every resource.
+extraLabels: {}
+
+# -- Container image for the SteamCMD API (shared by the web and job components).
+image:
+  repository: steamcmd/api
+  # -- Defaults to the chart appVersion when empty.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # -- Optional image pull secrets.
+  pullSecrets: []
+
+# -- Application configuration shared by the web and job components.
+config:
+  # -- Application version reported by the API. Defaults to the chart appVersion when empty.
+  version: ""
+  # -- Enable the cache.
+  cache: true
+  # -- Cache backend (e.g. redis).
+  cacheType: redis
+  # -- Cache expiration in seconds (0 disables expiration).
+  cacheExpiration: 0
+  # -- Application log level.
+  logLevel: info
+  # -- Run Python with unbuffered output.
+  pythonUnbuffered: true
+  # -- Number of Gunicorn workers for the web component.
+  workers: 4
+
+# -- Service account configuration.
+serviceAccount:
+  # -- Create a dedicated service account.
+  create: true
+  # -- Name of the service account. Defaults to the fullname when empty.
+  name: ""
+  # -- Annotations for the service account.
+  annotations: {}
+  # -- Mount the service account token into pods.
+  automountServiceAccountToken: false
+
+# -- Web (API) component configuration.
+web:
+  # -- Number of web replicas.
+  replicaCount: 3
+  # -- Component-specific image overrides (repository, tag, pullPolicy).
+  image: {}
+  # -- Pod annotations.
+  podAnnotations: {}
+  # -- Pod labels.
+  podLabels: {}
+  # -- Pod security context.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container security context.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: false
+  # -- Resource requests and limits.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  # -- Liveness probe.
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  # -- Readiness probe.
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /ready
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+    successThreshold: 1
+  # -- Startup probe.
+  startupProbe:
+    enabled: false
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+  # -- Grace period for pod termination.
+  terminationGracePeriodSeconds: 30
+  # -- Additional environment variables.
+  extraEnv: []
+  # -- Additional environment variables from ConfigMaps/Secrets.
+  extraEnvFrom: []
+  # -- Deployment strategy.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  # -- Node selector.
+  nodeSelector: {}
+  # -- Tolerations.
+  tolerations: []
+  # -- Affinity rules.
+  affinity: {}
+  # -- Topology spread constraints.
+  topologySpreadConstraints: []
+
+# -- Job (Celery worker) component configuration.
+job:
+  # -- Number of job replicas.
+  replicaCount: 3
+  # -- Component-specific image overrides (repository, tag, pullPolicy).
+  image: {}
+  # -- Celery worker concurrency.
+  concurrency: 10
+  # -- Enable the Celery beat scheduler.
+  beat: true
+  # -- Celery log level.
+  loglevel: info
+  # -- Path to the Celery beat schedule file.
+  schedulePath: /tmp/celerybeat-schedule
+  # -- Path to the Celery pid file.
+  pidfile: /tmp/celery.pid
+  # -- Additional Celery arguments.
+  extraArgs: []
+  # -- Pod annotations.
+  podAnnotations: {}
+  # -- Pod labels.
+  podLabels: {}
+  # -- Pod security context.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container security context.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: false
+  # -- Resource requests and limits.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  # -- Grace period for pod termination.
+  terminationGracePeriodSeconds: 30
+  # -- Additional environment variables.
+  extraEnv: []
+  # -- Additional environment variables from ConfigMaps/Secrets.
+  extraEnvFrom: []
+  # -- Deployment strategy.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  # -- Node selector.
+  nodeSelector: {}
+  # -- Tolerations.
+  tolerations: []
+  # -- Affinity rules.
+  affinity: {}
+  # -- Topology spread constraints.
+  topologySpreadConstraints: []
+
+# -- API Service configuration.
+service:
+  # -- Service type.
+  type: ClusterIP
+  # -- Service port.
+  port: 80
+  # -- Service annotations.
+  annotations: {}
+  # -- Service labels.
+  labels: {}
+
+# -- Ingress configuration.
+ingress:
+  # -- Enable the ingress.
+  enabled: false
+  # -- Ingress class name.
+  className: nginx
+  # -- Ingress annotations.
+  annotations: {}
+  # -- Ingress hosts.
+  hosts:
+    - host: api.steamcmd.net
+      paths:
+        - path: /
+          pathType: Prefix
+  # -- Ingress TLS configuration.
+  tls: []
+  # Example:
+  # tls:
+  #   - secretName: steamcmd-api-tls
+  #     hosts:
+  #       - api.steamcmd.net
+
+# -- Redis configuration.
+redis:
+  # -- Redis image.
+  image:
+    repository: redis
+    tag: "7.4"
+    pullPolicy: IfNotPresent
+  # -- Redis port.
+  port: 6379
+  # -- Redis authentication.
+  auth:
+    # -- Enable password authentication.
+    enabled: true
+    # -- Use an existing Secret instead of creating one.
+    existingSecret: ""
+    # -- Key in the Secret that holds the password.
+    existingSecretPasswordKey: redis-password
+    # -- Redis password. When empty, a random password is generated and preserved across upgrades.
+    password: ""
+  # -- Redis configuration.
+  config:
+    # -- Enable append-only file persistence.
+    appendonly: true
+    # -- Additional redis.conf lines.
+    extraConfig: ""
+  # -- Redis persistence.
+  persistence:
+    # -- Enable persistence.
+    enabled: true
+    # -- Size of the persistent volume.
+    size: 2Gi
+    # -- Storage class. Empty uses the cluster default; "-" disables dynamic provisioning.
+    storageClass: ""
+    # -- Access modes.
+    accessModes:
+      - ReadWriteOnce
+    # -- Annotations for the volume claim.
+    annotations: {}
+    # -- PVC retention policy.
+    retentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+  # -- Resource requests and limits.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # -- Pod annotations.
+  podAnnotations: {}
+  # -- Pod labels.
+  podLabels: {}
+  # -- Pod security context.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container security context.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: false
+  # -- Liveness probe.
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  # -- Readiness probe.
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  # -- Grace period for pod termination.
+  terminationGracePeriodSeconds: 30
+  # -- Node selector.
+  nodeSelector: {}
+  # -- Tolerations.
+  tolerations: []
+  # -- Affinity rules.
+  affinity: {}
+  # -- Topology spread constraints.
+  topologySpreadConstraints: []
+
+# -- Pod disruption budget configuration.
+podDisruptionBudget:
+  # -- Enable pod disruption budgets for web and job when replicas > 1.
+  enabled: true
+  # -- Maximum number of unavailable pods.
+  maxUnavailable: 1
+
+# -- Horizontal pod autoscaler configuration.
+autoscaling:
+  # -- Enable the HPA for the web component.
+  enabled: false
+  # -- Minimum replicas.
+  minReplicas: 3
+  # -- Maximum replicas.
+  maxReplicas: 10
+  # -- Target CPU utilization percentage.
+  targetCPUUtilizationPercentage: 80
+  # -- Target memory utilization percentage.
+  targetMemoryUtilizationPercentage: null
+  # -- HPA behavior.
+  behavior: {}
+
+# -- Network policy configuration.
+networkPolicy:
+  # -- Enable network policies.
+  enabled: false
+  # -- Ingress rules for the web component.
+  ingress:
+    # -- Ingress controller selector.
+    ingressController:
+      namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: ingress-nginx
+  # -- Egress rules.
+  egress:
+    # -- Allow DNS egress.
+    dns:
+      enabled: true
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # -- Additional ingress rules.
+  extraIngress: []
+  # -- Additional egress rules. The API and job may need outbound access to
+  # Steam; add rules here when enabling the NetworkPolicy.
+  extraEgress: []
+
+# -- ServiceMonitor configuration (requires the Prometheus Operator CRDs).
+serviceMonitor:
+  # -- Enable the ServiceMonitor. Requires the Prometheus Operator CRDs and an
+  # application that exposes the configured metrics path.
+  enabled: false
+  # -- Scrape interval.
+  interval: 30s
+  # -- Scrape timeout.
+  scrapeTimeout: 10s
+  # -- Metrics path.
+  path: /metrics
+  # -- Additional labels.
+  labels: {}
+
+# -- Helm test configuration.
+tests:
+  # -- Enable the helm test hooks.
+  enabled: true
+  # -- Test image.
+  image:
+    repository: busybox
+    tag: "1.36"
+    pullPolicy: IfNotPresent

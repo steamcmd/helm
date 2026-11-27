@@ -1,0 +1,25 @@
+{{- if and .Values.ingress.enabled .Values.ingress.hosts }}
+The SteamCMD API is available at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}{{ (index .paths 0).path }}
+{{- end }}
+{{- else }}
+The SteamCMD API is not exposed via Ingress. To access it from your machine, run:
+
+  kubectl port-forward svc/{{ include "steamcmd-api.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+
+Then open http://localhost:{{ .Values.service.port }}/health
+{{- end }}
+
+Redis is available at {{ include "steamcmd-api.redis.fullname" . }}:{{ .Values.redis.port }} within the cluster.
+
+{{- if and .Values.redis.auth.enabled (not .Values.redis.auth.existingSecret) }}
+The Redis password was generated and stored in the Secret "{{ include "steamcmd-api.redis.secretName" . }}".
+Retrieve it with:
+
+  kubectl get secret {{ include "steamcmd-api.redis.secretName" . }} -n {{ .Release.Namespace }} -o jsonpath='{.data.{{ .Values.redis.auth.existingSecretPasswordKey }}}' | base64 -d
+{{- end }}
+
+Run the chart tests with:
+
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
