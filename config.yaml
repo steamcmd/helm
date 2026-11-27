@@ -1,4 +1,4 @@
 owner: steamcmd
 git-repo: helm
-pages-branch: gh-pages
+pages-branch: main
 charts-dir: charts

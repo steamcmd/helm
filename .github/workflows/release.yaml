@@ -7,7 +7,7 @@ on:
     paths:
       - "charts/**"
       - ".github/workflows/release.yaml"
-      - "cr.yaml"
+      - "config.yaml"
 
 permissions:
   contents: write
@@ -35,6 +35,6 @@ jobs:
         uses: helm/chart-releaser-action@v1.7.0
         with:
           charts_dir: charts
-          config: cr.yaml
+          config: config.yaml
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
